@@ -1,6 +1,7 @@
 //views/components/configView.hpp
 #pragma once
 #include "raylib.h"
+#include "controllers/keyBindings.hpp"
 #include <vector>
 
 struct ResolutionPreset { int w, h; };
@@ -26,9 +27,10 @@ struct ScreenSettings {
 enum class SettingsItem {
     Resolution = 0,
     Fullscreen = 1,
-    EndTurn    = 2,
-    Quit       = 3,
-    Count      = 4
+    Controls   = 2,
+    EndTurn    = 3,
+    Quit       = 4,
+    Count      = 5
 };
 
 class configView {
@@ -40,4 +42,8 @@ public:
     void drawResolutionSubmenu(int subIndex,
                                int previewIndex, bool previewFullscreen,
                                int baseW, int baseH) const;
+
+    // Key-binding editor. row == Action::Count is the "Reset to defaults" row.
+    void drawControlsSubmenu(const KeyBindings& kb, int row, int slot,
+                             bool capturing, int baseW, int baseH) const;
 };

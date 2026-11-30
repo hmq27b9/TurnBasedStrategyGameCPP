@@ -7,7 +7,7 @@ struct UnitEnemyInfantryLine {
     std::string name;
     int gridX = 0, gridY = 0;
     int hp = 10, maxHp = 10;
-    int moveRange = 2;
+    int moveRange = 3;
     int attackRange = 1;
     int attackPower = 3;
     bool hasMoved = false;

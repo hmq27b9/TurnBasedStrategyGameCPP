@@ -8,7 +8,7 @@
 struct TerrainSpawn { int x, y; char code; };
 struct InfantrySpawn {
     std::string name; int x, y; bool player;
-    int hp = 10, atk = 3, moveRange = 2, attackRange = 1;
+    int hp = 10, atk = 3, moveRange = 3, attackRange = 1;
 };
 struct MapData {
     std::string id, displayName;
@@ -55,7 +55,7 @@ private:
     bool inMoveRange(int gridX, int gridY, int moveRange,
                      int tx, int ty) const;
     void runEnemyTurn();
-    bool tryEnemyStep(UnitEnemyInfantryLine& e);
+    bool tryEnemyStep(UnitEnemyInfantryLine& e, int& budget);
 
     void strike(UnitOwnInfantryLine& attacker, UnitEnemyInfantryLine& defender);
     void strike(UnitEnemyInfantryLine& attacker, UnitOwnInfantryLine& defender);

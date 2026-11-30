@@ -3,6 +3,7 @@
 #include <memory>
 #include "models/Game.hpp"
 #include "controllers/generalController.hpp"
+#include "controllers/keyBindings.hpp"
 #include "views/components/mapView.hpp"
 #include "views/components/unitView.hpp"
 #include "views/components/hudView.hpp"
@@ -29,6 +30,7 @@ private:
     void handleKeyboardInput();
     void handleSettingsInput();
     void handleResolutionSubmenuInput();
+    void handleControlsSubmenuInput();
     void handleGameOverInput();
     void moveCursor(int dx, int dy);
     void ensureCursorInBounds();
@@ -37,6 +39,7 @@ private:
     void closeSettings(bool apply);
     void applySettings(int presetIndex, bool fullscreen);
     void toggleFullscreen();
+    void persistSettings();   // writes settings.json (screen + key bindings)
 
     void restartGame();
     Vector2 gameOverButtonCenter(int index) const;
@@ -59,6 +62,12 @@ private:
 
     ScreenSettings settings_;
     ScreenSettings settingsPreview_;
+
+    KeyBindings keys_;
+    bool controlsSubmenu_ = false;   // true while the key-binding editor is open
+    int  controlsRow_     = 0;       // 0..Action::Count-1 = action, Count = reset row
+    int  controlsSlot_    = 0;       // 0 = primary, 1 = secondary
+    bool capturingKey_    = false;   // waiting for the next key press to bind
 
     int  settingsItem_ = 0;          // SettingsItem cast to int
     bool resolutionSubmenu_ = false; // true while the resolution submenu is open

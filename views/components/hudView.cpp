@@ -23,9 +23,9 @@ static const char* terrainBlurb(Terrain t) {
         case Terrain::Road:     return "Fast but exposed";
         case Terrain::Wood:     return "Defensive cover - hard to hit";
         case Terrain::Hill:     return "High ground - good attack, exposed";
-        case Terrain::Mountain: return "Impassable ridge";
+        case Terrain::Mountain: return "Steep climb - worst move cost, strong cover";
         case Terrain::Swamp:    return "Slow going, hard to hit";
-        case Terrain::River:    return "Impassable water";
+        case Terrain::River:    return "Ford - worst move cost";
     }
     return "";
 }

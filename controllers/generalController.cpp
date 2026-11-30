@@ -214,7 +214,7 @@ void generalController::tryAttack(int gx, int gy) {
 
 // ---------- enemy turn ----------
 
-bool generalController::tryEnemyStep(UnitEnemyInfantryLine& e) {
+bool generalController::tryEnemyStep(UnitEnemyInfantryLine& e, int& budget) {
     const UnitOwnInfantryLine* nearest = nullptr;
     int bestDist = 9999;
     for (const auto& p : game_.ownInfantry()) {
@@ -240,6 +240,9 @@ bool generalController::tryEnemyStep(UnitEnemyInfantryLine& e) {
         if (!game_.map().inBounds(c.x, c.y)) continue;
         if (!game_.map().tileAt(c.x, c.y).walkable) continue;
         if (game_.tileOccupied(c.x, c.y)) continue;
+        int cost = game_.map().tileAt(c.x, c.y).moveCost;
+        if (cost > budget) continue;          // can't afford this tile
+        budget -= cost;
         e.gridX = c.x; e.gridY = c.y; return true;
     }
     return false;
@@ -248,8 +251,8 @@ bool generalController::tryEnemyStep(UnitEnemyInfantryLine& e) {
 void generalController::runEnemyTurn() {
     for (auto& e : game_.enemyInfantry()) {
         if (!e.isAlive()) continue;
-        for (int step = 0; step < e.moveRange; ++step)
-            if (!tryEnemyStep(e)) break;
+        int budget = e.moveRange;             // spent per tile by moveCost
+        while (tryEnemyStep(e, budget)) {}
 
         static const int dx[4] = {1, -1, 0, 0};
         static const int dy[4] = {0, 0, 1, -1};

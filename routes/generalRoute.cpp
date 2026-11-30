@@ -51,7 +51,7 @@ generalRoute::generalRoute(const MapData& data) : originalMap_(data) {
     ensureCursorInBounds();
 
     // Restore settings from the previous session (settings.json), if any.
-    if (settingsStore::load(settings_)) {
+    if (settingsStore::load(settings_, keys_)) {
         settingsPreview_ = settings_;
         applySettings(settings_.presetIndex, settings_.fullscreen);
     }
@@ -104,25 +104,27 @@ void generalRoute::restartGame() {
     settingsItem_ = 0;
     resolutionSubmenu_  = false;
     resolutionSubIndex_ = 0;
+    controlsSubmenu_    = false;
+    capturingKey_       = false;
     ensureCursorInBounds();
 }
 
 // -------- Keyboard / settings / game over --------
 
 void generalRoute::handleKeyboardInput() {
-    if (IsKeyPressed(KEY_LEFT)  || IsKeyPressed(KEY_A)) moveCursor(-1,  0);
-    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) moveCursor( 1,  0);
-    if (IsKeyPressed(KEY_UP)    || IsKeyPressed(KEY_W)) moveCursor( 0, -1);
-    if (IsKeyPressed(KEY_DOWN)  || IsKeyPressed(KEY_S)) moveCursor( 0,  1);
+    if (keys_.pressed(Action::MoveLeft))  moveCursor(-1,  0);
+    if (keys_.pressed(Action::MoveRight)) moveCursor( 1,  0);
+    if (keys_.pressed(Action::MoveUp))    moveCursor( 0, -1);
+    if (keys_.pressed(Action::MoveDown))  moveCursor( 0,  1);
 
-    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
+    if (keys_.pressed(Action::Confirm)) {
         if (cursorGx_ >= 0 && cursorGy_ >= 0)
             controller_->onTileActivated(cursorGx_, cursorGy_);
     }
-    if (IsKeyPressed(KEY_E))       controller_->onEndTurnPressed();
-    if (IsKeyPressed(KEY_TAB))     controller_->selectNextReadyUnit();
-    if (IsKeyPressed(KEY_ESCAPE))  openSettings();
-    if (IsKeyPressed(KEY_F11))     toggleFullscreen();
+    if (keys_.pressed(Action::EndTurn))    controller_->onEndTurnPressed();
+    if (keys_.pressed(Action::NextUnit))   controller_->selectNextReadyUnit();
+    if (IsKeyPressed(KEY_ESCAPE))          openSettings();   // fixed: never rebindable
+    if (keys_.pressed(Action::Fullscreen)) toggleFullscreen();
 }
 
 void generalRoute::handleSettingsInput() {
@@ -147,6 +149,12 @@ void generalRoute::handleSettingsInput() {
                 settingsPreview_.fullscreen = !settingsPreview_.fullscreen;
                 settings_.fullscreen = settingsPreview_.fullscreen;
                 applySettings(settings_.presetIndex, settings_.fullscreen);
+                break;
+            case SettingsItem::Controls:
+                controlsSubmenu_ = true;
+                controlsRow_     = 0;
+                controlsSlot_    = 0;
+                capturingKey_    = false;
                 break;
             case SettingsItem::EndTurn:
                 scene_ = Scene::Battle;
@@ -188,6 +196,48 @@ void generalRoute::handleResolutionSubmenuInput() {
     }
 }
 
+void generalRoute::handleControlsSubmenuInput() {
+    const int n    = (int)Action::Count;
+    const int rows = n + 1;   // + "Reset to defaults"
+
+    // Waiting for the new key. ESC cancels; anything else is bound.
+    if (capturingKey_) {
+        if (IsKeyPressed(KEY_ESCAPE)) { capturingKey_ = false; return; }
+        int k = GetKeyPressed();
+        if (k != 0) {
+            keys_.set((Action)controlsRow_, controlsSlot_, k);
+            capturingKey_ = false;
+            persistSettings();
+        }
+        return;
+    }
+
+    if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W))
+        controlsRow_ = (controlsRow_ - 1 + rows) % rows;
+    if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S))
+        controlsRow_ = (controlsRow_ + 1) % rows;
+    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A) ||
+        IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D))
+        controlsSlot_ = (controlsSlot_ + 1) % KeyBindings::SLOTS;
+
+    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) {
+        if (controlsRow_ == n) {
+            keys_.resetDefaults();
+            persistSettings();
+        } else {
+            capturingKey_ = true;
+        }
+        return;
+    }
+
+    if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_DELETE)) && controlsRow_ < n) {
+        keys_.clear((Action)controlsRow_, controlsSlot_);
+        persistSettings();
+    }
+
+    if (IsKeyPressed(KEY_ESCAPE)) controlsSubmenu_ = false;
+}
+
 void generalRoute::handleGameOverInput() {
     if (IsKeyPressed(KEY_R)) restartGame();
     if (IsKeyPressed(KEY_ESCAPE)) requestQuit_ = true;
@@ -207,6 +257,8 @@ void generalRoute::openSettings() {
     settingsItem_ = 0;
     resolutionSubmenu_  = false;
     resolutionSubIndex_ = 0;
+    controlsSubmenu_    = false;
+    capturingKey_       = false;
     scene_ = Scene::Settings;
 }
 
@@ -220,11 +272,15 @@ void generalRoute::closeSettings(bool apply) {
     scene_ = Scene::Battle;
 }
 
+void generalRoute::persistSettings() {
+    settingsStore::save(settings_, keys_);
+}
+
 void generalRoute::toggleFullscreen() {
     ToggleFullscreen();
     settings_.fullscreen        = IsWindowFullscreen();
     settingsPreview_.fullscreen = settings_.fullscreen;
-    settingsStore::save(settings_);
+    persistSettings();
 }
 
 void generalRoute::applySettings(int presetIndex, bool fullscreen) {
@@ -243,7 +299,7 @@ void generalRoute::applySettings(int presetIndex, bool fullscreen) {
     }
 
     // Persist so the next playthrough starts with the same settings.
-    settingsStore::save(settings_);
+    persistSettings();
 }
 
 // -------- Main loop hooks --------
@@ -256,8 +312,9 @@ void generalRoute::update() {
     if (requestQuit_) return;
 
     if (scene_ == Scene::Settings) {
-        if (resolutionSubmenu_) handleResolutionSubmenuInput();
-        else                    handleSettingsInput();
+        if (controlsSubmenu_)        handleControlsSubmenuInput();
+        else if (resolutionSubmenu_) handleResolutionSubmenuInput();
+        else                         handleSettingsInput();
         return;
     }
     if (scene_ == Scene::GameOver) { handleGameOverInput(); return; }
@@ -309,7 +366,11 @@ void generalRoute::draw() {
             hudView_->drawHoverPreview(*game_, *controller_, cursorGx_, cursorGy_);
 
         if (scene_ == Scene::Settings) {
-            if (resolutionSubmenu_)
+            if (controlsSubmenu_)
+                configView_->drawControlsSubmenu(
+                    keys_, controlsRow_, controlsSlot_, capturingKey_,
+                    scaler_->baseWidth(), scaler_->baseHeight());
+            else if (resolutionSubmenu_)
                 configView_->drawResolutionSubmenu(
                     resolutionSubIndex_,
                     settingsPreview_.presetIndex,

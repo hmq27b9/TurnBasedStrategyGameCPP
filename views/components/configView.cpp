@@ -1,6 +1,7 @@
 //views/components/configView.cpp
 #include "views/components/configView.hpp"
 #include "views/components/screenScaler.hpp"
+#include <string>
 
 static constexpr int PANEL_W = 520;
 static constexpr int PANEL_H = 340;
@@ -35,7 +36,7 @@ void configView::draw(int selectedItem,
     DrawTextHi("Resolution", px + 24, y, 18, selRes ? YELLOW : RAYWHITE);
     DrawTextHi(TextFormat("%d x %d", p.w, p.h), px + 260, y, 18, LIGHTGRAY);
     DrawTextHi(">", px + PANEL_W - 36, y, 18, selRes ? YELLOW : DARKGRAY);
-    y += 56;
+    y += 48;
 
     // ---- Row 1: Fullscreen (ENTER toggles) ----
     bool selFs = (selectedItem == (int)SettingsItem::Fullscreen);
@@ -44,16 +45,24 @@ void configView::draw(int selectedItem,
     DrawTextHi("Fullscreen", px + 24, y, 18, selFs ? YELLOW : RAYWHITE);
     DrawTextHi(previewFullscreen ? "ON" : "OFF", px + 260, y, 18,
                previewFullscreen ? ORANGE : SKYBLUE);
-    y += 56;
+    y += 48;
 
-    // ---- Row 2: End Turn ----
+    // ---- Row 2: Controls (opens key-binding submenu) ----
+    bool selCtl = (selectedItem == (int)SettingsItem::Controls);
+    if (selCtl)
+        DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(YELLOW, 0.12f));
+    DrawTextHi("Controls", px + 24, y, 18, selCtl ? YELLOW : RAYWHITE);
+    DrawTextHi(">", px + PANEL_W - 36, y, 18, selCtl ? YELLOW : DARKGRAY);
+    y += 48;
+
+    // ---- Row 3: End Turn ----
     bool selEnd = (selectedItem == (int)SettingsItem::EndTurn);
     if (selEnd)
         DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(YELLOW, 0.12f));
     DrawTextHi("End Turn", px + 24, y, 18, selEnd ? YELLOW : RAYWHITE);
-    y += 56;
+    y += 48;
 
-    // ---- Row 3: Quit ----
+    // ---- Row 4: Quit ----
     bool selQuit = (selectedItem == (int)SettingsItem::Quit);
     if (selQuit)
         DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(ORANGE, 0.15f));
@@ -83,4 +92,43 @@ void configView::drawResolutionSubmenu(int subIndex,
             DrawTextHi("(current)", px + 260, y, 14, SKYBLUE);
         y += 30;
     }
+}
+
+void configView::drawControlsSubmenu(const KeyBindings& kb, int row, int slot,
+                                     bool capturing, int baseW, int baseH) const {
+    const int W = 560, H = 460;
+    int px, py;
+    drawPanelFrame(baseW, baseH, px, py, W, H);
+
+    DrawTextHi("CONTROLS", px + 24, py + 20, 26, GOLD);
+    DrawTextHi("Primary",   px + 300, py + 56, 13, DARKGRAY);
+    DrawTextHi("Secondary", px + 420, py + 56, 13, DARKGRAY);
+
+    const int n = (int)Action::Count;
+    int y = py + 80;
+    for (int i = 0; i < n; ++i) {
+        bool selRow = (i == row);
+        if (selRow)
+            DrawRectangle(px + 12, y - 4, W - 24, 28, Fade(YELLOW, 0.12f));
+        DrawTextHi(KeyBindings::actionLabel((Action)i), px + 24, y, 17,
+                   selRow ? YELLOW : RAYWHITE);
+        for (int s = 0; s < KeyBindings::SLOTS; ++s) {
+            int x = px + 300 + s * 120;
+            bool cell = selRow && s == slot;
+            if (cell)
+                DrawRectangleLines(x - 6, y - 3, 104, 26, capturing ? ORANGE : YELLOW);
+            std::string txt = (cell && capturing) ? "press key"
+                                                  : KeyBindings::keyName(kb.get((Action)i, s));
+            DrawTextHi(txt.c_str(), x, y, 16, (cell && capturing) ? ORANGE : LIGHTGRAY);
+        }
+        y += 34;
+    }
+
+    bool selReset = (row == n);
+    if (selReset)
+        DrawRectangle(px + 12, y - 4, W - 24, 28, Fade(ORANGE, 0.15f));
+    DrawTextHi("Reset to defaults", px + 24, y, 17, selReset ? ORANGE : RAYWHITE);
+
+    DrawTextHi("UP/DOWN row  LEFT/RIGHT slot  ENTER rebind  BACKSPACE clear  ESC back",
+               px + 24, py + H - 28, 13, DARKGRAY);
 }

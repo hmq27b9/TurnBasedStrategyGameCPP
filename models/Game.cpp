@@ -10,15 +10,19 @@ struct TerrainDefaults {
     int  attackMod;
     int  defenseMod;
 };
+// Highest move cost in the game. Equal to a standard infantry moveRange (3),
+// so fording a river / climbing a mountain eats a unit's whole move.
+static constexpr int COST_WORST = 3;
+
 static TerrainDefaults defaultsFor(Terrain t) {
     switch (t) {
         case Terrain::Plain:    return { true,  1, 100, 100 };
         case Terrain::Road:     return { true,  1, 100,  90 };
         case Terrain::Wood:     return { true,  2,  90,  75 };
         case Terrain::Hill:     return { true,  2, 120,  90 };
-        case Terrain::Mountain: return { false, 3, 130,  60 };
-        case Terrain::Swamp:    return { true,  3,  80, 110 };
-        case Terrain::River:    return { false, 1, 100, 100 };
+        case Terrain::Mountain: return { true,  COST_WORST, 130,  60 };
+        case Terrain::Swamp:    return { true,  2,  80, 110 };   // was 3
+        case Terrain::River:    return { true,  COST_WORST, 100, 100 };
     }
     return { true, 1, 100, 100 };
 }
