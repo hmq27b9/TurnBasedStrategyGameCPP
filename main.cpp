@@ -4,7 +4,7 @@
 #include "views/mapPrologue/mapPrologue.hpp"
 
 int main() {
-    InitWindow(1024, 720, "SimpleTBTGameUsingRaylib");
+    InitWindow(1024, 720, "TurnBasedStrategyGameCPP");
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
 

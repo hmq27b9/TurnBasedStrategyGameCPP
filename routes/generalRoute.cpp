@@ -1,8 +1,10 @@
 //routes/generalRoute.cpp
 #include "routes/generalRoute.hpp"
+#include "controllers/settingsStore.hpp"
 #include "raylib.h"
 #include "views/components/screenScaler.hpp"
 #include <algorithm>
+#include <cmath>
 
 // -------- Game-over button layout (logical coords, 1280x720 frame) --------
 
@@ -47,6 +49,12 @@ generalRoute::generalRoute(const MapData& data) : originalMap_(data) {
     configView_ = std::make_unique<configView>();
     scaler_     = std::make_unique<screenScaler>(1280, 720);
     ensureCursorInBounds();
+
+    // Restore settings from the previous session (settings.json), if any.
+    if (settingsStore::load(settings_)) {
+        settingsPreview_ = settings_;
+        applySettings(settings_.presetIndex, settings_.fullscreen);
+    }
 }
 
 generalRoute::~generalRoute() = default;
@@ -76,8 +84,10 @@ void generalRoute::trackMouseCursor() {
     int ts = mapView_->tileSize();
     int ox = mapView_->originX();
     int oy = mapView_->originY();
-    int gx = (int)((v.x - ox) / ts);
-    int gy = (int)((v.y - oy) / ts);
+    // Floor, not truncate: (int) on a negative fraction rounds toward zero
+    // and would map the margin left of / above the map onto tile 0.
+    int gx = (int)std::floor((v.x - ox) / ts);
+    int gy = (int)std::floor((v.y - oy) / ts);
     if (game_->map().inBounds(gx, gy)) { cursorGx_ = gx; cursorGy_ = gy; }
 }
 
@@ -214,6 +224,7 @@ void generalRoute::toggleFullscreen() {
     ToggleFullscreen();
     settings_.fullscreen        = IsWindowFullscreen();
     settingsPreview_.fullscreen = settings_.fullscreen;
+    settingsStore::save(settings_);
 }
 
 void generalRoute::applySettings(int presetIndex, bool fullscreen) {
@@ -230,6 +241,9 @@ void generalRoute::applySettings(int presetIndex, bool fullscreen) {
         if (IsWindowFullscreen()) ToggleFullscreen();
         SetWindowSize(p.w, p.h);
     }
+
+    // Persist so the next playthrough starts with the same settings.
+    settingsStore::save(settings_);
 }
 
 // -------- Main loop hooks --------
@@ -248,10 +262,15 @@ void generalRoute::update() {
     }
     if (scene_ == Scene::GameOver) { handleGameOverInput(); return; }
 
-    trackMouseCursor();
+    // The cursor follows the mouse only while the mouse is actually moving,
+    // so keyboard navigation isn't overwritten every frame by a resting mouse.
+    Vector2 md = GetMouseDelta();
+    if (md.x != 0.0f || md.y != 0.0f) trackMouseCursor();
+
     handleKeyboardInput();
 
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        trackMouseCursor();   // a click re-syncs the cursor to the mouse
         Vector2 real = GetMousePosition();
         Vector2 v    = realToVirtual(real, scaler_->baseWidth(), scaler_->baseHeight());
         controller_->onMouseClick((int)v.x, (int)v.y,
