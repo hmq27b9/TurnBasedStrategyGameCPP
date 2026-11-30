@@ -2,4 +2,4 @@ bin
 obj
 *.env
 build/Makefile
-build/SimpleTurnBasedStrategyGame.make
+build/TurnBasedStrategyGameCPP.make
