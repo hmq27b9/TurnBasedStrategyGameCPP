@@ -1,9 +1,9 @@
 --build/premake5.lua
-workspace "SimpleTurnBasedStrategyGame"
+workspace "TurnBasedStrategyGameCPP"
     architecture "x86_64"
     configurations { "Debug", "Release" }
 
-project "SimpleTurnBasedStrategyGame"
+project "TurnBasedStrategyGameCPP"
     kind "ConsoleApp"
     language "C++"
     cppdialect "C++23"
