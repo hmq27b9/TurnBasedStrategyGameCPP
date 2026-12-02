@@ -48,6 +48,9 @@ public:
     std::vector<std::pair<int,int>> reachableTiles(int sx, int sy, int moveRange) const;
     bool isReachable(int sx, int sy, int moveRange, int tx, int ty) const;
 
+    // True if at least one living enemy is inside this unit's attack range.
+    bool hasEnemyInRange(const UnitOwnInfantryLine& u) const;
+
 private:
     void handleTileClick(int gx, int gy);
     void tryMove(int gx, int gy);
@@ -55,7 +58,12 @@ private:
     bool inMoveRange(int gridX, int gridY, int moveRange,
                      int tx, int ty) const;
     void runEnemyTurn();
-    bool tryEnemyStep(UnitEnemyInfantryLine& e, int& budget);
+    void enemyMove(UnitEnemyInfantryLine& e);
+
+    // Tiles `playerSide`'s unit at (sx,sy) can END a move on. Opposing units
+    // block movement; same-side units can be walked through but not stopped on.
+    std::vector<std::pair<int,int>> reachableFor(bool playerSide, int sx, int sy, int moveRange) const;
+    bool blockedFor(bool playerSide, int x, int y) const;
 
     void strike(UnitOwnInfantryLine& attacker, UnitEnemyInfantryLine& defender);
     void strike(UnitEnemyInfantryLine& attacker, UnitOwnInfantryLine& defender);

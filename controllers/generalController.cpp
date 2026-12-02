@@ -57,8 +57,20 @@ void generalController::selectNextReadyUnit() {
 
 // ---------- pathing: 4-dir Dijkstra weighted by moveCost ----------
 
+// Opposing units block the way; own-side units do not.
+bool generalController::blockedFor(bool playerSide, int x, int y) const {
+    if (playerSide) {
+        for (const auto& e : game_.enemyInfantry())
+            if (e.isAlive() && e.gridX == x && e.gridY == y) return true;
+    } else {
+        for (const auto& u : game_.ownInfantry())
+            if (u.isAlive() && u.gridX == x && u.gridY == y) return true;
+    }
+    return false;
+}
+
 std::vector<std::pair<int,int>>
-generalController::reachableTiles(int sx, int sy, int moveRange) const {
+generalController::reachableFor(bool playerSide, int sx, int sy, int moveRange) const {
     std::vector<std::pair<int,int>> out;
     const Map& m = game_.map();
     if (!m.inBounds(sx, sy)) return out;
@@ -87,7 +99,7 @@ generalController::reachableTiles(int sx, int sy, int moveRange) const {
             if (!m.inBounds(nx, ny)) continue;
             const Tile& t = m.tileAt(nx, ny);
             if (!t.walkable) continue;
-            if (game_.tileOccupied(nx, ny)) continue;
+            if (blockedFor(playerSide, nx, ny)) continue;   // allies don't block
 
             int step  = t.moveCost;
             int total = cur.cost + step;
@@ -104,9 +116,24 @@ generalController::reachableTiles(int sx, int sy, int moveRange) const {
         for (int x = 0; x < m.width(); ++x) {
             if (x == sx && y == sy) continue;
             int c = cost[idx(x, y)];
-            if (c >= 0 && c <= moveRange) out.emplace_back(x, y);
+            if (c < 0 || c > moveRange) continue;
+            if (game_.tileOccupied(x, y)) continue;   // can pass through, not stop
+            out.emplace_back(x, y);
         }
     return out;
+}
+
+std::vector<std::pair<int,int>>
+generalController::reachableTiles(int sx, int sy, int moveRange) const {
+    return reachableFor(true, sx, sy, moveRange);
+}
+
+bool generalController::hasEnemyInRange(const UnitOwnInfantryLine& u) const {
+    for (const auto& e : game_.enemyInfantry())
+        if (e.isAlive() &&
+            std::abs(e.gridX - u.gridX) + std::abs(e.gridY - u.gridY) <= u.attackRange)
+            return true;
+    return false;
 }
 
 bool generalController::isReachable(int sx, int sy, int moveRange,
@@ -190,6 +217,13 @@ void generalController::tryMove(int gx, int gy) {
     if (!inMoveRange(sel->gridX, sel->gridY, sel->moveRange, gx, gy)) return;
     sel->gridX = gx; sel->gridY = gy;
     sel->hasMoved = true;
+
+    // Moved and nothing to shoot at: the unit has nothing left to do, so its
+    // turn ends now (shows greyed out, and Tab skips it).
+    if (!hasEnemyInRange(*sel)) {
+        sel->hasActed = true;
+        game_.selectedUnitId = -1;
+    }
 }
 
 void generalController::tryAttack(int gx, int gy) {
@@ -214,45 +248,39 @@ void generalController::tryAttack(int gx, int gy) {
 
 // ---------- enemy turn ----------
 
-bool generalController::tryEnemyStep(UnitEnemyInfantryLine& e, int& budget) {
-    const UnitOwnInfantryLine* nearest = nullptr;
-    int bestDist = 9999;
-    for (const auto& p : game_.ownInfantry()) {
-        if (!p.isAlive()) continue;
-        int d = std::abs(p.gridX - e.gridX) + std::abs(p.gridY - e.gridY);
-        if (d < bestDist) { bestDist = d; nearest = &p; }
-    }
-    if (!nearest || bestDist == 1) return false;
+// Moves to the reachable tile (cost-aware, may pass through fellow enemies)
+// that gets closest to the nearest player unit; ties prefer better cover.
+void generalController::enemyMove(UnitEnemyInfantryLine& e) {
+    const Map& m = game_.map();
+    auto distToNearest = [&](int x, int y) {
+        int best = 9999;
+        for (const auto& p : game_.ownInfantry())
+            if (p.isAlive())
+                best = std::min(best, std::abs(p.gridX - x) + std::abs(p.gridY - y));
+        return best;
+    };
 
-    int dx = (nearest->gridX > e.gridX) - (nearest->gridX < e.gridX);
-    int dy = (nearest->gridY > e.gridY) - (nearest->gridY < e.gridY);
+    int bestDist = distToNearest(e.gridX, e.gridY);
+    if (bestDist >= 9999 || bestDist <= 1) return;   // nobody left / already adjacent
 
-    struct Step { int x, y; };
-    std::vector<Step> candidates;
-    if (std::abs(nearest->gridX - e.gridX) >= std::abs(nearest->gridY - e.gridY)) {
-        if (dx) candidates.push_back({ e.gridX + dx, e.gridY });
-        if (dy) candidates.push_back({ e.gridX, e.gridY + dy });
-    } else {
-        if (dy) candidates.push_back({ e.gridX, e.gridY + dy });
-        if (dx) candidates.push_back({ e.gridX + dx, e.gridY });
+    int bestX = e.gridX, bestY = e.gridY;
+    int bestDef = m.tileAt(e.gridX, e.gridY).defenseMod;
+
+    for (const auto& p : reachableFor(false, e.gridX, e.gridY, e.moveRange)) {
+        int d   = distToNearest(p.first, p.second);
+        int def = m.tileAt(p.first, p.second).defenseMod;
+        if (d < bestDist || (d == bestDist && def < bestDef)) {
+            bestDist = d; bestDef = def;
+            bestX = p.first; bestY = p.second;
+        }
     }
-    for (auto& c : candidates) {
-        if (!game_.map().inBounds(c.x, c.y)) continue;
-        if (!game_.map().tileAt(c.x, c.y).walkable) continue;
-        if (game_.tileOccupied(c.x, c.y)) continue;
-        int cost = game_.map().tileAt(c.x, c.y).moveCost;
-        if (cost > budget) continue;          // can't afford this tile
-        budget -= cost;
-        e.gridX = c.x; e.gridY = c.y; return true;
-    }
-    return false;
+    e.gridX = bestX; e.gridY = bestY;
 }
 
 void generalController::runEnemyTurn() {
     for (auto& e : game_.enemyInfantry()) {
         if (!e.isAlive()) continue;
-        int budget = e.moveRange;             // spent per tile by moveCost
-        while (tryEnemyStep(e, budget)) {}
+        enemyMove(e);
 
         static const int dx[4] = {1, -1, 0, 0};
         static const int dy[4] = {0, 0, 1, -1};

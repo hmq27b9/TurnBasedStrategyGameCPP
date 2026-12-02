@@ -21,22 +21,25 @@ inline const std::vector<ResolutionPreset>& resolutionPresets() {
 struct ScreenSettings {
     int  presetIndex = 0;
     bool fullscreen  = false;
+    int  viewRotation = 0;   // map view angle, quarter turns clockwise (0..3)
 };
 
 // Main settings menu rows.
 enum class SettingsItem {
     Resolution = 0,
     Fullscreen = 1,
-    Controls   = 2,
-    EndTurn    = 3,
-    Quit       = 4,
-    Count      = 5
+    ViewAngle  = 2,
+    Controls   = 3,
+    EndTurn    = 4,
+    Quit       = 5,
+    Count      = 6
 };
 
 class configView {
 public:
     void draw(int selectedItem,
-              int previewIndex, bool previewFullscreen,
+              int previewIndex, bool previewFullscreen, int previewRotation,
+              const char* actionLabel,   // row 4: End Turn / Back to Setup
               int baseW, int baseH) const;
 
     void drawResolutionSubmenu(int subIndex,

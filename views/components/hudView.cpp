@@ -43,6 +43,14 @@ void hudView::draw(const Game& g, const generalController& ctrl) const {
     DrawTextHi(phaseTxt, HUD_X, 50, 22, RAYWHITE);
     DrawTextHi(TextFormat("Turn %d", ctrl.turnNumber()), HUD_X, 78, 18, LIGHTGRAY);
 
+    // How many of our units can still act this turn.
+    int ready = 0, total = 0;
+    for (const auto& u : g.ownInfantry())
+        if (u.isAlive()) { ++total; if (!u.hasActed) ++ready; }
+    DrawTextHi(TextFormat("Ready: %d/%d", ready, total), HUD_X + 120, 80, 16,
+               ready > 0 ? SKYBLUE : GREEN);
+    DrawTextHi("grey + check = turn ended, orange dot = moved", HUD_X, 96, 12, DARKGRAY);
+
     if (g.selectedUnitId != -1) {
         if (const UnitOwnInfantryLine* u = const_cast<Game&>(g).ownById(g.selectedUnitId)) {
             const Tile& t = g.map().tileAt(u->gridX, u->gridY);

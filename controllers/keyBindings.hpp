@@ -6,7 +6,7 @@
 // is intentionally NOT rebindable so the player can never lock themselves out.
 enum class Action {
     MoveLeft, MoveRight, MoveUp, MoveDown,
-    Confirm, EndTurn, NextUnit, Fullscreen,
+    Confirm, EndTurn, NextUnit, RotateView, Fullscreen,
     Count
 };
 

@@ -4,7 +4,7 @@
 #include <string>
 
 static constexpr int PANEL_W = 520;
-static constexpr int PANEL_H = 340;
+static constexpr int PANEL_H = 400;
 
 static void drawPanelFrame(int baseW, int baseH, int& px, int& py, int w, int h) {
     DrawRectangle(0, 0, baseW, baseH, Fade(BLACK, 0.65f));
@@ -15,7 +15,8 @@ static void drawPanelFrame(int baseW, int baseH, int& px, int& py, int w, int h)
 }
 
 void configView::draw(int selectedItem,
-                      int previewIndex, bool previewFullscreen,
+                      int previewIndex, bool previewFullscreen, int previewRotation,
+                      const char* actionLabel,
                       int baseW, int baseH) const {
     const auto& presets = resolutionPresets();
     int idx = previewIndex;
@@ -47,7 +48,16 @@ void configView::draw(int selectedItem,
                previewFullscreen ? ORANGE : SKYBLUE);
     y += 48;
 
-    // ---- Row 2: Controls (opens key-binding submenu) ----
+    // ---- Row 2: View angle (ENTER rotates; global, applies to every map) ----
+    bool selView = (selectedItem == (int)SettingsItem::ViewAngle);
+    if (selView)
+        DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(YELLOW, 0.12f));
+    DrawTextHi("View angle", px + 24, y, 18, selView ? YELLOW : RAYWHITE);
+    DrawTextHi(TextFormat("%d deg", (((previewRotation % 4) + 4) % 4) * 90),
+               px + 260, y, 18, LIGHTGRAY);
+    y += 48;
+
+    // ---- Row 3: Controls (opens key-binding submenu) ----
     bool selCtl = (selectedItem == (int)SettingsItem::Controls);
     if (selCtl)
         DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(YELLOW, 0.12f));
@@ -55,14 +65,14 @@ void configView::draw(int selectedItem,
     DrawTextHi(">", px + PANEL_W - 36, y, 18, selCtl ? YELLOW : DARKGRAY);
     y += 48;
 
-    // ---- Row 3: End Turn ----
+    // ---- Row 4: End Turn ----
     bool selEnd = (selectedItem == (int)SettingsItem::EndTurn);
     if (selEnd)
         DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(YELLOW, 0.12f));
-    DrawTextHi("End Turn", px + 24, y, 18, selEnd ? YELLOW : RAYWHITE);
+    DrawTextHi(actionLabel, px + 24, y, 18, selEnd ? YELLOW : RAYWHITE);
     y += 48;
 
-    // ---- Row 4: Quit ----
+    // ---- Row 5: Quit ----
     bool selQuit = (selectedItem == (int)SettingsItem::Quit);
     if (selQuit)
         DrawRectangle(px + 12, y - 4, PANEL_W - 24, 30, Fade(ORANGE, 0.15f));

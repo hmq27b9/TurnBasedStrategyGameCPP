@@ -14,6 +14,7 @@ void KeyBindings::resetDefaults() {
     def(Action::Confirm,    KEY_ENTER, KEY_SPACE);
     def(Action::EndTurn,    KEY_E,     KEY_NULL);
     def(Action::NextUnit,   KEY_TAB,   KEY_NULL);
+    def(Action::RotateView, KEY_R,     KEY_NULL);
     def(Action::Fullscreen, KEY_F11,   KEY_NULL);
 }
 
@@ -46,6 +47,7 @@ const char* KeyBindings::actionLabel(Action a) {
         case Action::Confirm:    return "Select / Act";
         case Action::EndTurn:    return "End turn";
         case Action::NextUnit:   return "Next unit";
+        case Action::RotateView: return "Rotate view";
         case Action::Fullscreen: return "Toggle fullscreen";
         default: return "?";
     }
@@ -60,6 +62,7 @@ const char* KeyBindings::actionId(Action a) {
         case Action::Confirm:    return "confirm";
         case Action::EndTurn:    return "endTurn";
         case Action::NextUnit:   return "nextUnit";
+        case Action::RotateView: return "rotateView";
         case Action::Fullscreen: return "toggleFullscreen";
         default: return "unknown";
     }

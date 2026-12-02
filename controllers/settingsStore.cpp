@@ -62,6 +62,8 @@ bool settingsStore::load(ScreenSettings& out, KeyBindings& keys, const std::stri
     int idx = tmp.presetIndex;
     if (readInt(text, "presetIndex", idx)) any = true;
     if (readBool(text, "fullscreen", tmp.fullscreen)) any = true;
+    int rot = tmp.viewRotation;
+    if (readInt(text, "viewRotation", rot)) { any = true; tmp.viewRotation = ((rot % 4) + 4) % 4; }
     int n = (int)resolutionPresets().size();
     tmp.presetIndex = std::clamp(idx, 0, n - 1);
     out = tmp;
@@ -87,6 +89,7 @@ bool settingsStore::save(const ScreenSettings& s, const KeyBindings& keys,
       << "  \"presetIndex\": " << idx << ",\n"
       << "  \"resolution\": \"" << presets[idx].w << "x" << presets[idx].h << "\",\n"
       << "  \"fullscreen\": " << (s.fullscreen ? "true" : "false") << ",\n"
+      << "  \"viewRotation\": " << (((s.viewRotation % 4) + 4) % 4) << ",\n"
       << "  \"keys\": {\n";
     for (int i = 0; i < (int)Action::Count; ++i) {
         f << "    \"" << KeyBindings::actionId((Action)i) << "\": ["

@@ -1,7 +1,7 @@
 //main.cpp
 #include "raylib.h"
 #include "routes/generalRoute.hpp"
-#include "views/mapPrologue/mapPrologue.hpp"
+#include "views/mapTest0/mapTest0.hpp"
 
 int main() {
     InitWindow(1024, 720, "TurnBasedStrategyGameCPP");
@@ -9,7 +9,7 @@ int main() {
     SetTargetFPS(60);
 
     {
-        MapData firstMission = mapPrologue::makeMapData();
+        MapData firstMission = mapTest0::makeMapData();
         generalRoute route(firstMission);
 
         while (!WindowShouldClose() && !route.requestQuit()) {
