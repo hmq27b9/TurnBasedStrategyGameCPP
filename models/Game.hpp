@@ -1,14 +1,13 @@
 //models/Game.hpp
 #pragma once
 #include "models/Map.hpp"
-#include "models/MapData.hpp"
 #include "models/UnitOwnInfantryLine.hpp"
 #include "models/UnitEnemyInfantryLine.hpp"
 #include <vector>
 #include <string>
 
-// Pure battlefield data: one map + the units standing on it. No rules, no
-// selection, no turn state (those live in controllers/).
+struct MapData;
+
 class Game {
 public:
     explicit Game(const MapData& data);
@@ -24,14 +23,18 @@ public:
 
     const std::string& mapName() const { return mapName_; }
 
-    UnitOwnInfantryLine*       ownById(int id);
-    const UnitOwnInfantryLine* ownById(int id) const;
-    UnitEnemyInfantryLine*       enemyById(int id);
-    const UnitEnemyInfantryLine* enemyById(int id) const;
+    UnitOwnInfantryLine*   ownById(int id);
+    UnitEnemyInfantryLine* enemyById(int id);
 
     bool tileOccupied(int x, int y) const;
 
-    // True when either side has no living units left.
+    // ---- combat ----
+    // Damage dealt scales with attacker's remaining HP fraction.
+    static int damageFrom(int attackPower, int hp, int maxHp);
+    // Damage actually taken scales with defender's remaining HP fraction.
+    static int damageTakenBy(int incoming, int hp, int maxHp);
+
+    int selectedUnitId = -1;
     bool isGameOver() const;
 
 private:

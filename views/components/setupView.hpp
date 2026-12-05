@@ -1,10 +1,13 @@
 //views/components/setupView.hpp
 #pragma once
 #include "models/Game.hpp"
-#include "controllers/deployment.hpp"   // SetupConfig, SetupRow, ZoneRect
+#include "controllers/deployment.hpp"
 #include "controllers/keyBindings.hpp"
 #include "views/components/mapView.hpp"
 #include "raylib.h"
+
+// Rows of the pre-battle config panel.
+enum class SetupRow { OwnUnits = 0, EnemyUnits = 1, Deploy = 2, Quit = 3, Count = 4 };
 
 class setupView {
 public:

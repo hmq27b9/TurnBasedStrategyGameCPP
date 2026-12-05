@@ -1,15 +1,12 @@
 //controllers/deployment.hpp
 #pragma once
-#include "models/MapData.hpp"
+#include "controllers/generalController.hpp"   // MapData
 #include <string>
 
 struct SetupConfig {
     int ownCount   = 4;
     int enemyCount = 5;
 };
-
-// Rows of the pre-battle config panel.
-enum class SetupRow { OwnUnits = 0, EnemyUnits = 1, Deploy = 2, Quit = 3, Count = 4 };
 
 struct ZoneRect {
     int x0, y0, x1, y1;

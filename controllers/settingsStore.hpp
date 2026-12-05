@@ -1,6 +1,6 @@
 //controllers/settingsStore.hpp
 #pragma once
-#include "controllers/screenSettings.hpp"   // ScreenSettings
+#include "views/components/configView.hpp"   // ScreenSettings
 #include "controllers/keyBindings.hpp"
 #include <string>
 

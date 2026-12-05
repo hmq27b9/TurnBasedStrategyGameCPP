@@ -1,6 +1,5 @@
 //controllers/deployment.cpp
 #include "controllers/deployment.hpp"
-#include "models/unitCatalog.hpp"
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -52,11 +51,24 @@ MapData deployment::buildBattleData(const MapData& terrainMap, const SetupConfig
     MapData d = terrainMap;
     d.units.clear();
 
-    for (const auto& p : slots(playerZone(d), true, cfg.ownCount))
-        d.units.push_back(unitCatalog::friendlyInfantry(p.first, p.second));
+    auto own = slots(playerZone(d), true, cfg.ownCount);
+    for (size_t i = 0; i < own.size(); ++i) {
+        InfantrySpawn s;
+        s.name = "Friendly Infantry";
+        s.x = own[i].first; s.y = own[i].second;
+        s.player = true;
+        s.hp = 10; s.atk = 3; s.moveRange = 3; s.attackRange = 1;
+        d.units.push_back(s);
+    }
 
-    for (const auto& p : slots(enemyZone(d), false, cfg.enemyCount))
-        d.units.push_back(unitCatalog::hostileInfantry(p.first, p.second));
-
+    auto foes = slots(enemyZone(d), false, cfg.enemyCount);
+    for (auto& p : foes) {
+        InfantrySpawn s;
+        s.name = "Hostile Infantry";
+        s.x = p.first; s.y = p.second;
+        s.player = false;
+        s.hp = 8; s.atk = 4; s.moveRange = 3; s.attackRange = 1;
+        d.units.push_back(s);
+    }
     return d;
 }
