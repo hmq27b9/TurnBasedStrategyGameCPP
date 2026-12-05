@@ -1,6 +1,6 @@
 //views/mapTest0/mapTest0.hpp
 #pragma once
-#include "controllers/generalController.hpp"   // MapData
+#include "models/MapData.hpp"
 
 class mapTest0 {
 public:

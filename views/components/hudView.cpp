@@ -25,7 +25,7 @@ static const char* terrainBlurb(Terrain t) {
         case Terrain::Hill:     return "High ground - good attack, exposed";
         case Terrain::Mountain: return "Steep climb - worst move cost, strong cover";
         case Terrain::Swamp:    return "Slow going, hard to hit";
-        case Terrain::River:    return "Ford - worst move cost";
+        case Terrain::River:    return "Ford - worst move cost, weak attack and defense";
     }
     return "";
 }
@@ -34,14 +34,17 @@ static int defBonus(int defenseMod) { return 100 - defenseMod; }
 
 static constexpr int HUD_X = 840;
 
-void hudView::draw(const Game& g, const generalController& ctrl) const {
+void hudView::draw(const BattleSession& s) const {
+    const Game& g = s.game;
+
     DrawTextHi(g.mapName().c_str(), HUD_X, 20, 22, GOLD);
 
+    const Phase phase = s.turn.phase();
     const char* phaseTxt =
-        ctrl.phase() == Phase::PlayerTurn ? "PLAYER TURN" :
-        ctrl.phase() == Phase::EnemyTurn  ? "ENEMY TURN"  : "BATTLE OVER";
+        phase == Phase::PlayerTurn ? "PLAYER TURN" :
+        phase == Phase::EnemyTurn  ? "ENEMY TURN"  : "BATTLE OVER";
     DrawTextHi(phaseTxt, HUD_X, 50, 22, RAYWHITE);
-    DrawTextHi(TextFormat("Turn %d", ctrl.turnNumber()), HUD_X, 78, 18, LIGHTGRAY);
+    DrawTextHi(TextFormat("Turn %d", s.turn.turnNumber()), HUD_X, 78, 18, LIGHTGRAY);
 
     // How many of our units can still act this turn.
     int ready = 0, total = 0;
@@ -51,20 +54,18 @@ void hudView::draw(const Game& g, const generalController& ctrl) const {
                ready > 0 ? SKYBLUE : GREEN);
     DrawTextHi("grey + check = turn ended, orange dot = moved", HUD_X, 96, 12, DARKGRAY);
 
-    if (g.selectedUnitId != -1) {
-        if (const UnitOwnInfantryLine* u = const_cast<Game&>(g).ownById(g.selectedUnitId)) {
-            const Tile& t = g.map().tileAt(u->gridX, u->gridY);
-            DrawTextHi(u->name.c_str(), HUD_X, 110, 22, YELLOW);
-            DrawTextHi(TextFormat("HP %d/%d", u->hp, u->maxHp),
-                       HUD_X, 138, 18, RAYWHITE);
-            DrawTextHi(TextFormat("ATK %d  RNG %d", u->attackPower, u->attackRange),
-                       HUD_X, 160, 18, RAYWHITE);
-            DrawTextHi(TextFormat("On %s", terrainName(t.terrain)),
-                       HUD_X, 182, 16, LIGHTGRAY);
-            DrawTextHi(TextFormat("  atk %+d%%  def %+d%%",
-                                  t.attackMod - 100, defBonus(t.defenseMod)),
-                       HUD_X, 200, 14, DARKGRAY);
-        }
+    if (const UnitOwnInfantryLine* u = s.selection.selected()) {
+        const Tile& t = g.map().tileAt(u->gridX, u->gridY);
+        DrawTextHi(u->name.c_str(), HUD_X, 110, 22, YELLOW);
+        DrawTextHi(TextFormat("HP %d/%d", u->hp, u->maxHp),
+                   HUD_X, 138, 18, RAYWHITE);
+        DrawTextHi(TextFormat("ATK %d  RNG %d", u->attackPower, u->attackRange),
+                   HUD_X, 160, 18, RAYWHITE);
+        DrawTextHi(TextFormat("On %s", terrainName(t.terrain)),
+                   HUD_X, 182, 16, LIGHTGRAY);
+        DrawTextHi(TextFormat("  atk %+d%%  def %+d%%",
+                              t.attackMod - 100, defBonus(t.defenseMod)),
+                   HUD_X, 200, 14, DARKGRAY);
     }
 }
 
@@ -79,10 +80,9 @@ static const UnitOwnInfantryLine* ownAt(const Game& g, int x, int y) {
     return nullptr;
 }
 
-void hudView::drawHoverPreview(const Game& g,
-                               const generalController& ctrl,
-                               int hx, int hy) const {
-    if (ctrl.phase() != Phase::PlayerTurn) return;
+void hudView::drawHoverPreview(const BattleSession& s, int hx, int hy) const {
+    const Game& g = s.game;
+    if (!s.turn.isPlayerTurn()) return;
     if (!g.map().inBounds(hx, hy)) return;
 
     const Tile& t = g.map().tileAt(hx, hy);
@@ -114,9 +114,7 @@ void hudView::drawHoverPreview(const Game& g,
 
     y += 6;
 
-    if (g.selectedUnitId == -1) return;
-
-    const UnitOwnInfantryLine* sel = const_cast<Game&>(g).ownById(g.selectedUnitId);
+    const UnitOwnInfantryLine* sel = s.selection.selected();
     if (!sel) return;
 
     DrawTextHi("ACTION", HUD_X, y, 12, DARKGRAY); y += 16;
@@ -130,10 +128,10 @@ void hudView::drawHoverPreview(const Game& g,
             return;
         }
 
-        int dealt = ctrl.previewDamage(sel->attackPower, sel->hp, sel->maxHp,
-                                       sel->gridX, sel->gridY,
-                                       target->hp, target->maxHp,
-                                       target->gridX, target->gridY);
+        int dealt = s.combat.previewDamage(sel->attackPower, sel->hp, sel->maxHp,
+                                           sel->gridX, sel->gridY,
+                                           target->hp, target->maxHp,
+                                           target->gridX, target->gridY);
         int targetHpAfter = std::max(0, target->hp - dealt);
 
         DrawTextHi(TextFormat("Attack %s", target->name.c_str()),
@@ -146,11 +144,11 @@ void hudView::drawHoverPreview(const Game& g,
             int counterDist = std::abs(sel->gridX - target->gridX) +
                               std::abs(sel->gridY - target->gridY);
             if (counterDist <= target->attackRange) {
-                int backDealt = ctrl.previewDamage(target->attackPower,
-                                                   targetHpAfter, target->maxHp,
-                                                   target->gridX, target->gridY,
-                                                   sel->hp, sel->maxHp,
-                                                   sel->gridX, sel->gridY);
+                int backDealt = s.combat.previewDamage(target->attackPower,
+                                                       targetHpAfter, target->maxHp,
+                                                       target->gridX, target->gridY,
+                                                       sel->hp, sel->maxHp,
+                                                       sel->gridX, sel->gridY);
                 int selHpAfter = std::max(0, sel->hp - backDealt);
                 DrawTextHi(TextFormat("  Take %d  (%d -> %d)",
                                       backDealt, sel->hp, selHpAfter),
@@ -180,7 +178,7 @@ void hudView::drawHoverPreview(const Game& g,
         return;
     }
 
-    if (ctrl.isReachable(sel->gridX, sel->gridY, sel->moveRange, hx, hy)) {
+    if (s.movement.isReachable(sel->gridX, sel->gridY, sel->moveRange, hx, hy)) {
         DrawTextHi(TextFormat("Move here (cost %d)", t.moveCost),
                    HUD_X, y, 15, SKYBLUE);
     } else {

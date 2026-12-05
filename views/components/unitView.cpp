@@ -12,28 +12,29 @@ static void drawNATOInfantry(float cx, float cy, float s, Color fill, Color line
     DrawLineEx({r.x + r.width, r.y}, {r.x, r.y + r.height},           2.0f, line);
 }
 
-void unitView::draw(const Game& g, const mapView& mv,
-                    const generalController& ctrl) const {
+void unitView::draw(const BattleSession& s, const mapView& mv) const {
+    const Game& g = s.game;
+    const int selectedId = s.selection.selectedId();
     const int ts = mv.tileSize();
 
     // Currently selected unit (if any, and still alive).
     const UnitOwnInfantryLine* sel = nullptr;
-    if (g.selectedUnitId != -1)
+    if (selectedId != -1)
         for (const auto& u : g.ownInfantry())
-            if (u.id == g.selectedUnitId && u.isAlive()) { sel = &u; break; }
+            if (u.id == selectedId && u.isAlive()) { sel = &u; break; }
 
     // Enemies the selected unit could attack right now (Manhattan range,
-    // same rule as generalController::tryAttack).
+    // same rule as PlayerActionController::tryAttack).
     auto attackable = [&](const UnitEnemyInfantryLine& e) {
         if (!sel || sel->hasActed || !e.isAlive()) return false;
         int d = std::abs(e.gridX - sel->gridX) + std::abs(e.gridY - sel->gridY);
         return d <= sel->attackRange;
     };
 
-    // Move-range highlight — sourced from the controller's Dijkstra, so it
-    // matches what tryMove() actually allows.
+    // Move-range highlight: sourced from the MovementController's Dijkstra,
+    // so it matches what tryMove() actually allows.
     if (sel && !sel->hasMoved) {
-        for (auto& p : ctrl.reachableTiles(sel->gridX, sel->gridY, sel->moveRange)) {
+        for (auto& p : s.movement.reachableTiles(sel->gridX, sel->gridY, sel->moveRange)) {
             const Tile& t = g.map().tileAt(p.first, p.second);
             // Tint the highlight by tile cost: cheap = blue, costly = warm.
             Color c = Fade(t.moveCost <= 1 ? SKYBLUE :
@@ -62,7 +63,7 @@ void unitView::draw(const Game& g, const mapView& mv,
         drawNATOInfantry(px + ts/2, py + ts/2, symSize,
                          done ? Color{ 95, 95, 105, 235 } : Fade(BLUE, 0.85f),
                          done ? Color{ 170, 170, 175, 255 } : RAYWHITE);
-        if (u.id == g.selectedUnitId)
+        if (u.id == selectedId)
             DrawRectangleLinesEx(r, 3.0f, YELLOW);
         float f = (float)u.hp / u.maxHp;
         DrawRectangle(px + 4, py + ts - 8, (int)((ts - 8) * f), 4, GREEN);

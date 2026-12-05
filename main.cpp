@@ -1,6 +1,6 @@
 //main.cpp
 #include "raylib.h"
-#include "routes/generalRoute.hpp"
+#include "routes/sceneRouter.hpp"
 #include "views/mapTest0/mapTest0.hpp"
 
 int main() {
@@ -10,13 +10,13 @@ int main() {
 
     {
         MapData firstMission = mapTest0::makeMapData();
-        generalRoute route(firstMission);
+        sceneRouter router(firstMission);
 
-        while (!WindowShouldClose() && !route.requestQuit()) {
-            route.update();
-            route.draw();
+        while (!WindowShouldClose() && !router.requestQuit()) {
+            router.update();
+            router.draw();
         }
-    }   // destroy route (and its render texture) before CloseWindow
+    }   // destroy router (and its render texture) before CloseWindow
 
     CloseWindow();
     return 0;

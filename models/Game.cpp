@@ -1,57 +1,12 @@
 //models/Game.cpp
 #include "models/Game.hpp"
-#include "controllers/generalController.hpp"   // MapData, terrainFromCode
-#include <algorithm>
-
-// Per-terrain defaults: walkable / moveCost / attackMod / defenseMod.
-struct TerrainDefaults {
-    bool walkable;
-    int  moveCost;
-    int  attackMod;
-    int  defenseMod;
-};
-// Highest move cost in the game. Equal to a standard infantry moveRange (3),
-// so fording a river / climbing a mountain eats a unit's whole move.
-static constexpr int COST_WORST = 3;
-
-static TerrainDefaults defaultsFor(Terrain t) {
-    switch (t) {
-        case Terrain::Plain:    return { true,  1, 100, 100 };
-        case Terrain::Road:     return { true,  1, 100,  90 };
-        case Terrain::Wood:     return { true,  2,  90,  75 };
-        case Terrain::Hill:     return { true,  2, 120,  90 };
-        case Terrain::Mountain: return { true,  COST_WORST, 130,  60 };
-        case Terrain::Swamp:    return { true,  2,  80, 110 };   // was 3
-        case Terrain::River:    return { true,  COST_WORST, 100, 100 };
-    }
-    return { true, 1, 100, 100 };
-}
 
 Game::Game(const MapData& d)
     : map_(d.width, d.height), mapId_(d.id), mapName_(d.displayName)
 {
-    // First pass: stamp every tile with its terrain defaults.
-    for (int y = 0; y < d.height; ++y)
-        for (int x = 0; x < d.width; ++x) {
-            Tile& tile = map_.tileAt(x, y);
-            TerrainDefaults td = defaultsFor(tile.terrain);
-            tile.walkable   = td.walkable;
-            tile.moveCost   = td.moveCost;
-            tile.attackMod  = td.attackMod;
-            tile.defenseMod = td.defenseMod;
-        }
-
-    // Second pass: apply terrain spawns from the map data.
-    for (const auto& t : d.terrain) {
-        if (!map_.inBounds(t.x, t.y)) continue;
-        Tile& tile = map_.tileAt(t.x, t.y);
-        tile.terrain = generalController::terrainFromCode(t.code);
-        TerrainDefaults td = defaultsFor(tile.terrain);
-        tile.walkable   = td.walkable;
-        tile.moveCost   = td.moveCost;
-        tile.attackMod  = td.attackMod;
-        tile.defenseMod = td.defenseMod;
-    }
+    // Terrain spawns: every untouched tile stays Plain.
+    for (const auto& t : d.terrain)
+        map_.setTerrain(t.x, t.y, terrainFromCode(t.code));
 
     int id = 1;
     for (const auto& s : d.units) {
@@ -77,14 +32,22 @@ Game::Game(const MapData& d)
     }
 }
 
-// ---- lookups (must exist for the controller/HUD to link) ----
+// ---- lookups ----
 
 UnitOwnInfantryLine* Game::ownById(int id) {
     for (auto& u : ownInfantry_) if (u.id == id) return &u;
     return nullptr;
 }
+const UnitOwnInfantryLine* Game::ownById(int id) const {
+    for (const auto& u : ownInfantry_) if (u.id == id) return &u;
+    return nullptr;
+}
 UnitEnemyInfantryLine* Game::enemyById(int id) {
     for (auto& e : enemyInfantry_) if (e.id == id) return &e;
+    return nullptr;
+}
+const UnitEnemyInfantryLine* Game::enemyById(int id) const {
+    for (const auto& e : enemyInfantry_) if (e.id == id) return &e;
     return nullptr;
 }
 
@@ -94,20 +57,6 @@ bool Game::tileOccupied(int x, int y) const {
     for (const auto& e : enemyInfantry_)
         if (e.isAlive() && e.gridX == x && e.gridY == y) return true;
     return false;
-}
-
-// ---- combat helpers ----
-
-int Game::damageFrom(int attackPower, int hp, int maxHp) {
-    if (maxHp <= 0) return 0;
-    int dmg = (attackPower * hp + maxHp / 2) / maxHp;
-    return std::max(1, dmg);
-}
-
-int Game::damageTakenBy(int incoming, int hp, int maxHp) {
-    if (maxHp <= 0) return 0;
-    int dmg = (incoming * hp + maxHp / 2) / maxHp;
-    return std::max(1, dmg);
 }
 
 bool Game::isGameOver() const {
