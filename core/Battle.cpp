@@ -1,8 +1,141 @@
 //core/Battle.cpp
 #include "core/Battle.hpp"
-#include "core/EnemyAI.hpp"
 #include <algorithm>
 #include <utility>
+#include <vector>
+#include <cstdlib>
+
+namespace {
+
+// Evenly spread `count` tiles along the zone's edge row (bottom row for the
+// player, top row for the enemy); overflow spills into the next row inward.
+std::vector<std::pair<int,int>> slots(const ZoneRect& z, bool bottomEdge, int count) {
+    std::vector<std::pair<int,int>> out;
+    const int L = z.width();
+    if (count <= 0 || L <= 0) return out;
+    const int perRow = std::min(count, L);
+
+    for (int i = 0; i < count; ++i) {
+        int row = i / perRow;
+        if (row >= z.height()) break;
+        int inRow = i % perRow;
+        int n = std::min(perRow, count - row * perRow);
+        int x = z.x0 + (int)((inRow + 0.5f) * L / n);
+        int y = bottomEdge ? z.y1 - row : z.y0 + row;
+        out.emplace_back(x, y);
+    }
+    return out;
+}
+
+} // namespace
+
+ZoneRect deployment::playerZone(const MapData& m) {
+    return { 0, m.height - DEPTH, m.width - 1, m.height - 1 };
+}
+ZoneRect deployment::enemyZone(const MapData& m) {
+    return { 0, 0, m.width - 1, DEPTH - 1 };
+}
+
+int deployment::startPoints(const MapData& m) { return playerZone(m).tiles(); }
+int deployment::maxOwn(const MapData& m)      { return std::min(MAX_OWN,   startPoints(m)); }
+int deployment::maxEnemy(const MapData& m)    { return std::min(MAX_ENEMY, enemyZone(m).tiles()); }
+
+void deployment::clampConfig(const MapData& m, SetupConfig& cfg) {
+    cfg.ownCount   = std::clamp(cfg.ownCount,   MIN_UNITS, std::max(MIN_UNITS, maxOwn(m)));
+    cfg.enemyCount = std::clamp(cfg.enemyCount, MIN_UNITS, std::max(MIN_UNITS, maxEnemy(m)));
+}
+
+MapData deployment::buildBattleData(const MapData& terrainMap, const SetupConfig& cfgIn) {
+    SetupConfig cfg = cfgIn;
+    clampConfig(terrainMap, cfg);
+
+    MapData d = terrainMap;
+    d.units.clear();
+
+    for (auto& p : slots(playerZone(d), true, cfg.ownCount)) {
+        UnitSpawn s;
+        s.name = "Friendly Infantry";
+        s.x = p.first; s.y = p.second;
+        s.side = Side::Player;
+        s.hp = 10; s.atk = 3; s.moveRange = 3; s.attackRange = 1;
+        d.units.push_back(s);
+    }
+
+    for (auto& p : slots(enemyZone(d), false, cfg.enemyCount)) {
+        UnitSpawn s;
+        s.name = "Hostile Infantry";
+        s.x = p.first; s.y = p.second;
+        s.side = Side::Enemy;
+        s.hp = 8; s.atk = 4; s.moveRange = 3; s.attackRange = 1;
+        d.units.push_back(s);
+    }
+    return d;
+}
+
+namespace {
+
+int distToNearestPlayer(const Battle& b, int x, int y) {
+    int best = 9999;
+    for (const auto& p : b.units())
+        if (p.side == Side::Player && p.isAlive())
+            best = std::min(best, std::abs(p.x - x) + std::abs(p.y - y));
+    return best;
+}
+
+// Moves to the reachable tile (cost-aware, may pass through fellow enemies)
+// that gets closest to the nearest player unit; ties prefer better cover.
+void enemyMove(Battle& b, int id) {
+    const Unit* e = b.unit(id);
+    if (!e) return;
+
+    int bestDist = distToNearestPlayer(b, e->x, e->y);
+    if (bestDist >= 9999 || bestDist <= 1) return;   // nobody left / already adjacent
+
+    int bestX = e->x, bestY = e->y;
+    int bestDef = b.map().tileAt(e->x, e->y).defenseMod;
+
+    for (const auto& p : b.reachable(*e)) {
+        int d   = distToNearestPlayer(b, p.first, p.second);
+        int def = b.map().tileAt(p.first, p.second).defenseMod;
+        if (d < bestDist || (d == bestDist && def < bestDef)) {
+            bestDist = d; bestDef = def;
+            bestX = p.first; bestY = p.second;
+        }
+    }
+    if (bestX != e->x || bestY != e->y) b.move(id, bestX, bestY);
+}
+
+void enemyAttack(Battle& b, int id) {
+    static const int dx[4] = {1, -1, 0, 0};
+    static const int dy[4] = {0, 0, 1, -1};
+    const Unit* e = b.unit(id);
+    if (!e) return;
+    for (int i = 0; i < 4; ++i) {
+        const Unit* victim = b.unitAt(e->x + dx[i], e->y + dy[i]);
+        if (!victim || victim->side != Side::Player) continue;
+        b.attack(id, victim->id);
+        break;
+    }
+}
+
+} // namespace
+
+namespace ai {
+
+void runEnemyTurn(Battle& b) {
+    std::vector<int> ids;
+    for (const auto& u : b.units())
+        if (u.side == Side::Enemy) ids.push_back(u.id);
+
+    for (int id : ids) {
+        const Unit* e = b.unit(id);
+        if (!e || !e->isAlive()) continue;
+        enemyMove(b, id);
+        enemyAttack(b, id);
+    }
+}
+
+} // namespace ai
 
 Battle::Battle(const MapData& d)
     : map_(d), mapId_(d.id), mapName_(d.displayName)
