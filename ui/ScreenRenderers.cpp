@@ -56,7 +56,7 @@ void HudRenderer::drawHoverPreview(const Battle& b, int selectedId,
                SIDEBAR_X, y, 18, RAYWHITE); y += 22;
     DrawTextHi(theme::terrainBlurb(t.terrain), SIDEBAR_X, y, 13, SKYBLUE); y += 18;
     DrawTextHi(TextFormat("move %+d  |  atk %+d%%  def %+d%%",
-                          theme::moveBonus(t.moveCost), atkBonus(t.attackMod), defBonus(t.defenseMod)),
+                          theme::moveBonus(t), atkBonus(t.attackMod), defBonus(t.defenseMod)),
                SIDEBAR_X, y, 13, LIGHTGRAY); y += 20;
 
     if (!t.walkable) {
@@ -127,7 +127,7 @@ void HudRenderer::drawHoverPreview(const Battle& b, int selectedId,
     }
 
     if (std::find(moveTiles.begin(), moveTiles.end(), TilePos{hx, hy}) != moveTiles.end()) {
-        DrawTextHi(TextFormat("Move here (move %+d)", theme::moveBonus(t.moveCost)),
+        DrawTextHi(TextFormat("Move here (move %+d)", theme::moveBonus(t)),
                    SIDEBAR_X, y, 15, SKYBLUE);
     } else {
         DrawTextHi("Not reachable", SIDEBAR_X, y, 14, DARKGRAY);

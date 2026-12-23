@@ -10,11 +10,11 @@ constexpr int COST_WORST = 3;
 TerrainStats terrainStats(Terrain t) {
     switch (t) {
         case Terrain::Plain:    return { true,  1,          100, 100 };
-        case Terrain::Road:     return { true,  1,          100,  90 };
+        case Terrain::Road:     return { true,  1,          100,  130 };
         case Terrain::Wood:     return { true,  2,           90,  75 };
         case Terrain::Hill:     return { true,  2,          120,  90 };
         case Terrain::Mountain: return { true,  COST_WORST, 130,  60 };
-        case Terrain::Swamp:    return { true,  2,           80, 110 };
+        case Terrain::Swamp:    return { true,  2,           80, 90 };
         case Terrain::River:    return { true,  COST_WORST, 70, 130 };
     }
     return { true, 1, 100, 100 };

@@ -82,7 +82,7 @@ Color       terrainColor(Terrain t);
 // Modifiers are stored as percentages around 100; these give the shown delta.
 inline int atkBonus(int attackMod)  { return attackMod - 100; }
 inline int defBonus(int defenseMod) { return 100 - defenseMod; }
-inline int moveBonus(int moveCost)   { return 1 - moveCost; }   // vs open ground
+inline int moveBonus(const Tile& t)  { return terrainMoveBonus(t.terrain) + 1 - t.moveCost; }   // vs open ground
 
 } // namespace theme
 

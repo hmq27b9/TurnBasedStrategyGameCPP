@@ -73,27 +73,30 @@ std::vector<TilePos> reachableTiles(const Map& m,
                                     const std::vector<Unit>& units,
                                     const Unit& mover) {
     std::vector<TilePos> out;
-    const int sx = mover.x, sy = mover.y, moveRange = mover.moveRange;
+    const int sx = mover.x, sy = mover.y;
     if (!m.inBounds(sx, sy)) return out;
 
-    std::vector<int> cost(m.width() * m.height(), -1);
-    auto idx = [&](int x, int y) { return y * m.width() + x; };
+    // Each tile has two states: path has not / has touched a road.
+    std::vector<int> cost(m.width() * m.height() * 2, -1);
+    auto idx = [&](int x, int y, int road) { return (y * m.width() + x) * 2 + road; };
 
-    struct Node { int cost, x, y; };
+    struct Node { int cost, x, y, road; };
     struct Cmp { bool operator()(const Node& a, const Node& b) const {
         return a.cost > b.cost;
     }};
     std::priority_queue<Node, std::vector<Node>, Cmp> pq;
 
-    cost[idx(sx, sy)] = 0;
-    pq.push({0, sx, sy});
+    const int startRoad = terrainMoveBonus(m.tileAt(sx, sy).terrain) > 0;
+    cost[idx(sx, sy, startRoad)] = 0;
+    pq.push({0, sx, sy, startRoad});
 
     const int dx[4] = { 1, -1, 0, 0 };
     const int dy[4] = { 0, 0, 1, -1 };
 
     while (!pq.empty()) {
         Node cur = pq.top(); pq.pop();
-        if (cur.cost != cost[idx(cur.x, cur.y)]) continue;
+        if (cur.cost != cost[idx(cur.x, cur.y, cur.road)]) continue;
+        const int range = mover.moveRange + (cur.road ? terrainMoveBonus(Terrain::Road) : 0);
 
         for (int i = 0; i < 4; ++i) {
             int nx = cur.x + dx[i], ny = cur.y + dy[i];
@@ -103,20 +106,20 @@ std::vector<TilePos> reachableTiles(const Map& m,
             if (blockedFor(units, mover.side, nx, ny)) continue;   // allies don't block
 
             int total = cur.cost + t.moveCost;
-            if (total > moveRange) continue;
+            if (total > range) continue;   // a road must be reached before it helps
 
-            int& slot = cost[idx(nx, ny)];
+            const int road = cur.road || terrainMoveBonus(t.terrain) > 0;
+            int& slot = cost[idx(nx, ny, road)];
             if (slot != -1 && slot <= total) continue;
             slot = total;
-            pq.push({total, nx, ny});
+            pq.push({total, nx, ny, road});
         }
     }
 
     for (int y = 0; y < m.height(); ++y)
         for (int x = 0; x < m.width(); ++x) {
             if (x == sx && y == sy) continue;
-            int c = cost[idx(x, y)];
-            if (c < 0 || c > moveRange) continue;
+            if (cost[idx(x, y, 0)] < 0 && cost[idx(x, y, 1)] < 0) continue;
             if (occupied(units, x, y)) continue;   // can pass through, not stop
             out.emplace_back(x, y);
         }

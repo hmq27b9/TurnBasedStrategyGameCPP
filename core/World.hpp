@@ -23,6 +23,9 @@ struct TerrainStats {
 TerrainStats terrainStats(Terrain t);
 Terrain      terrainFromCode(char code);
 
+// Extra movement for a unit that STARTS its move on this terrain.
+inline int terrainMoveBonus(Terrain t) { return t == Terrain::Road ? 2 : 0; }
+
 enum class Side { Player, Enemy };
 
 inline Side opposite(Side s) { return s == Side::Player ? Side::Enemy : Side::Player; }
